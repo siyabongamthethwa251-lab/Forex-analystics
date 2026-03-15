@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProForex Analytics | Advanced Trading Intelligence</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #0a0e1a;
+            color: #e2e8f0;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(148, 163, 184, 0.1);
+        }
+        .gradient-text {
+            background: linear-gradient(135deg, #60a5fa 0%, #a78bfa 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .signal-buy {
+            background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+        }
+        .signal-sell {
+            background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
+        }
+        .signal-neutral {
+            background: linear-gradient(135deg, #6b7280 0%, #9ca3af 100%);
+        }
+        .pulse-ring {
+            animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+        .chart-container {
+            position: relative;
+            height: 400px;
+            width: 100%;
+        }
+        .ticker-tape {
+            animation: ticker 30s linear infinite;
+        }
+        @keyframes ticker {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+        .risk-meter {
+            background: conic-gradient(from 0deg, #ef4444 0deg, #f59e0b 90deg, #10b981 180deg, #f59e0b 270deg, #ef4444 360deg);
+        }
+        .loading-skeleton {
+            background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+            background-size: 200% 100%;
+            animation: loading 1.5s infinite;
+        }
+        @keyframes loading {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+    </style>
+</head>
+<body class="min-h-screen overflow-x-hidden">
+
+    <!-- Risk Disclaimer Banner -->
+    <div class="bg-red-900/30 border-b border-red-500/30 px-4 py-2 text-center text-xs text-red-200">
+        <i class="fas fa-exclamation-triangle mr-2"></i>
+        <strong>RISK WARNING:</strong> Forex trading carries significant risk. Past performance does not guarantee future results. 
+        Never trade with money you cannot afford to lose. Signals are probabilistic, not guaranteed.
+    </div>
+
+    <!-- Navigation -->
+    <nav class="glass-panel sticky top-0 z-50 border-b border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center">
+                        <i class="fas fa-chart-line text-white text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold gradient-text">ProForex Analytics</h1>
+                        <p class="text-xs text-slate-400">Professional Trading Intelligence</p>
+                    </div>
+                </div>
+                
+                <div class="hidden md:flex items-center space-x-6">
+                    <div class="flex items-center space-x-2 text-sm">
+                        <span class="w-2 h-2 bg-green-500 rounded-full pulse-ring"></span>
+                        <span class="text-green-400">Market Open</span>
+                    </div>
+                    <div class="mono text-sm text-slate-300">
+                        <i class="far fa-clock mr-2"></i>
+                        <span id="utc-time">UTC: --:--:--</span>
+                    </div>
+                    <button onclick="toggleSettings()" class="p-2 rounded-lg hover:bg-slate-800 transition-colors">
+                        <i class="fas fa-cog text-slate-400"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Live Ticker Tape -->
+    <div class="bg-slate-900/50 border-b border-slate-800 overflow-hidden whitespace-nowrap py-2">
+        <div class="ticker-tape inline-block" id="ticker-content">
+            <!-- Populated by JS -->
+        </div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Top Stats Row -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div class="glass-panel rounded-xl p-4 border border-slate-700/50">
+                <div class="flex justify-between items-start mb-2">
+                    <span class="text-slate-400 text-sm">Account Balance</span>
+                    <i class="fas fa-wallet text-blue-400"></i>
+                </div>
+                <div class="text-2xl font-bold mono" id="account-balance">$10,000.00</div>
+                <div class="text-xs text-green-400 mt-1">+2.4% today</div>
+            </div>
+            
+            <div class="glass-panel rounded-xl p-4 border border-slate-700/50">
+                <div class="flex justify-between items-start mb-2">
+                    <span class="text-slate-400 text-sm">Open Positions</span>
+                    <i class="fas fa-chart-pie text-purple-400"></i>
+                </div>
+                <div class="text-2xl font-bold mono" id="open-positions">0</div>
+                <div class="text-xs text-slate-400 mt-1">Margin used: 0%</div>
+            </div>
+
+            <div class="glass-panel rounded-xl p-4 border border-slate-700/50">
+                <div class="flex justify-between items-start mb-2">
+                    <span class="text-slate-400 text-sm">Win Rate (30d)</span>
+                    <i class="fas fa-trophy text-yellow-400"></i>
+                </div>
+                <div class="text-2xl font-bold mono" id="win-rate">--</div>
+                <div class="text-xs text-slate-400 mt-1">Based on closed trades</div>
+            </div>
+
+            <div class="glass-panel rounded-xl p-4 border border-slate-700/50">
+                <div class="flex justify-between items-start mb-2">
+                    <span class="text-slate-400 text-sm">Risk Level</span>
+                    <i class="fas fa-shield-alt text-green-400"></i>
+                </div>
+                <div class="text-2xl font-bold mono text-green-400">LOW</div>
+                <div class="w-full bg-slate-700 h-1.5 rounded-full mt-2">
+                    <div class="bg-green-500 h-1.5 rounded-full" style="width: 25%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Analysis Section -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- Chart Section -->
+            <div class="lg:col-span-2 glass-panel rounded-xl p-6 border border-slate-700/50">
+                <div class="flex flex-wrap justify-between items-center mb-4 gap-4">
+                    <div class="flex items-center space-x-4">
+                        <select id="pair-select" onchange="changePair()" class="bg-slate-800 border border-slate-600 rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-blue-500">
+                            <option value="EURUSD">EUR/USD</option>
+                            <option value="GBPUSD">GBP/USD</option>
+                            <option value="USDJPY">USD/JPY</option>
+                            <option value="XAUUSD">XAU/USD (Gold)</option>
+                            <option value="BTCUSD">BTC/USD</option>
+                        </select>
+                        
+                        <div class="flex bg-slate-800 rounded-lg p-1">
+                            <button onclick="setTimeframe('1m')" class="timeframe-btn px-3 py-1 rounded text-xs font-medium transition-all" data-tf="1m">1m</button>
+                            <button onclick="setTimeframe('5m')" class="timeframe-btn px-3 py-1 rounded text-xs font-medium transition-all" data-tf="5m">5m</button>
+                            <button onclick="setTimeframe('15m')" class="timeframe-btn px-3 py-1 rounded text-xs font-medium transition-all bg-blue-600 text-white" data-tf="15m">15m</button>
+                            <button onclick="setTimeframe('1h')" class="timeframe-btn px-3 py-1 rounded text-xs font-medium transition-all" data-tf="1h">1H</button>
+                            <button onclick="setTimeframe('4h')" class="timeframe-btn px-3 py-1 rounded text-xs font-medium transition-all" data-tf="4h">4H</button>
+                            <button onclick="setTimeframe('1d')" class="timeframe-btn px-3 py-1 rounded text-xs font-medium transition-all" data-tf="1d">1D</button>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center space-x-2">
+                        <button onclick="toggleIndicator('ma')" class="px-3 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs hover:bg-slate-700 transition-colors active-indicator" id="btn-ma">MA</button>
+                        <button onclick="toggleIndicator('rsi')" class="px-3 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs hover:bg-slate-700 transition-colors" id="btn-rsi">RSI</button>
+                        <button onclick="toggleIndicator('macd')" class="px-3 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs hover:bg-slate-700 transition-colors" id="btn-macd">MACD</button>
+                        <button onclick="toggleIndicator('bb')" class="px-3 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs hover:bg-slate-700 transition-colors" id="btn-bb">Bollinger</button>
+                    </div>
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="forexChart"></canvas>
+                </div>
+
+                <div class="mt-4 grid grid-cols-4 gap-4 text-center">
+                    <div class="p-2 rounded-lg bg-slate-800/50">
+                        <div class="text-xs text-slate-400">Open</div>
+                        <div class="mono font-semibold" id="price-open">--</div>
+                    </div>
+                    <div class="p-2 rounded-lg bg-slate-800/50">
+                        <div class="text-xs text-slate-400">High</div>
+                        <div class="mono font-semibold text-green-400" id="price-high">--</div>
+                    </div>
+                    <div class="p-2 rounded-lg bg-slate-800/50">
+                        <div class="text-xs text-slate-400">Low</div>
+                        <div class="mono font-semibold text-red-400" id="price-low">--</div>
+                    </div>
+                    <div class="p-2 rounded-lg bg-slate-800/50">
+                        <div class="text-xs text-slate-400">Change</div>
+                        <div class="mono font-semibold" id="price-change">--</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Signal Panel -->
+            <div class="space-y-4">
+                <!-- Current Signal -->
+                <div class="glass-panel rounded-xl p-6 border border-slate-700/50 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-blue-500/10 to-purple-500/10 rounded-full blur-3xl"></div>
+                    
+                    <h3 class="text-lg font-semibold mb-4 flex items-center">
+                        <i class="fas fa-robot mr-2 text-blue-400"></i>
+                        AI Signal Analysis
+                    </h3>
+
+                    <div id="signal-container" class="text-center py-6">
+                        <div class="inline-flex items-center justify-center w-24 h-24 rounded-full bg-slate-800 mb-4 relative">
+                            <div class="absolute inset-0 rounded-full border-4 border-slate-700"></div>
+                            <div class="absolute inset-0 rounded-full border-4 border-t-blue-500 border-r-transparent border-b-transparent border-l-transparent animate-spin" style="animation-duration: 3s;"></div>
+                            <i class="fas fa-chart-line text-3xl text-slate-400"></i>
+                        </div>
+                        <p class="text-slate-400">Analyzing market conditions...</p>
+                    </div>
+
+                    <div id="signal-details" class="hidden space-y-3">
+                        <div class="flex justify-between items-center p-3 rounded-lg bg-slate-800/50">
+                            <span class="text-sm text-slate-400">Signal Strength</span>
+                            <div class="flex items-center space-x-2">
+                                <div class="flex space-x-1" id="strength-bars">
+                                    <!-- Filled by JS -->
+                                </div>
+                                <span class="text-sm font-bold mono" id="strength-text">--</span>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-between items-center p-3 rounded-lg bg-slate-800/50">
+                            <span class="text-sm text-slate-400">Confidence</span>
+                            <span class="text-sm font-bold mono" id="confidence-text">--%</span>
+                        </div>
+
+                        <div class="flex justify-between items-center p-3 rounded-lg bg-slate-800/50">
+                            <span class="text-sm text-slate-400">Trend</span>
+                            <span class="text-sm font-bold" id="trend-text">--</span>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2 mt-4">
+                            <div class="p-2 rounded bg-slate-800 text-center">
+                                <div class="text-xs text-slate-400">Entry</div>
+                                <div class="mono font-semibold text-blue-400" id="entry-price">--</div>
+                            </div>
+                            <div class="p-2 rounded bg-slate-800 text-center">
+                                <div class="text-xs text-slate-400">Stop Loss</div>
+                                <div class="mono font-semibold text-red-400" id="stop-loss">--</div>
+                            </div>
+                            <div class="p-2 rounded bg-slate-800 text-center">
+                                <div class="text-xs text-slate-400">Take Profit 1</div>
+                                <div class="mono font-semibold text-green-400" id="tp1">--</div>
+                            </div>
+                            <div class="p-2 rounded bg-slate-800 text-center">
+                                <div class="text-xs text-slate-400">Take Profit 2</div>
+                                <div class="mono font-semibold text-green-400" id="tp2">--</div>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 p-3 rounded-lg bg-blue-900/20 border border-blue-500/30">
+                            <div class="text-xs text-blue-300 mb-1">Risk:Reward Ratio</div>
+                            <div class="text-2xl font-bold mono text-blue-400" id="risk-reward">1:2.5</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Indicator Status -->
+                <div class="glass-panel rounded-xl p-4 border border-slate-700/50">
+                    <h4 class="text-sm font-semibold mb-3 text-slate-300">Technical Confluence</h4>
+                    <div class="space-y-2" id="indicator-status">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Risk Calculator -->
+                <div class="glass-panel rounded-xl p-4 border border-slate-700/50">
+                    <h4 class="text-sm font-semibold mb-3 text-slate-300 flex items-center">
+                        <i class="fas fa-calculator mr-2 text-purple-400"></i>
+                        Position Size Calculator
+                    </h4>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="text-xs text-slate-400 block mb-1">Account Balance ($)</label>
+                            <input type="number" id="calc-balance" value="10000" class="w-full bg-slate-800 border border-slate-600 rounded px-3 py-2 text-sm focus:outline-none focus:border-blue-500" oninput="calculatePosition()">
+                        </div>
+                        <div>
+                            <label class="text-xs text-slate-400 block mb-1">Risk % per Trade</label>
+                            <input type="number" id="calc-risk" value="2" step="0.1" class="w-full bg-slate-800 border border-slate-600 rounded px-3 py-2 text-sm focus:outline-none focus:border-blue-500" oninput="calculatePosition()">
+                        </div>
+                        <div>
+                            <label class="text-xs text-slate-400 block mb-1">Stop Loss (pips)</label>
+                            <input type="number" id="calc-sl" value="20" class="w-full bg-slate-800 border border-slate-600 rounded px-3 py-2 text-sm focus:outline-none focus:border-blue-500" oninput="calculatePosition()">
+                        </div>
+                        <div class="pt-2 border-t border-slate-700">
+                            <div class="flex justify-between text-sm">
+                                <span class="text-slate-400">Position Size:</span>
+                                <span class="mono font-bold text-blue-400" id="position-size">0.10 lots</span>
+                            </div>
+                            <div class="flex justify-between text-xs mt-1">
+                                <span class="text-slate-500">Risk Amount:</span>
+                                <span class="mono text-slate-400" id="risk-amount">$200.00</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Analysis Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- RSI Card -->
+            <div class="glass-panel rounded-xl p-4 border border-slate-700/50">
+                <div class="flex justify-between items-center mb-3">
+                    <h4 class="font-semibold text-sm">RSI (14)</h4>
+                    <i class="fas fa-wave-square text-purple-400"></i>
+                </div>
+                <div class="relative h-2 bg-slate-700 rounded-full overflow-hidden mb-2">
+                    <div id="rsi-bar" class="absolute h-full bg-gradient-to-r from-red-500 via-yellow-500 to-green-500 transition-all duration-500" style="width: 50%"></div>
+                </div>
+                <div class="flex justify-between text-xs text-slate-400">
+                    <span>Oversold (30)</span>
+                    <span id="rsi-value" class="mono font-bold text-white">50.00</span>
+                    <span>Overbought (70)</span>
+                </div>
+                <div id="rsi-signal" class="mt-2 text-xs font-medium text-center py-1 rounded bg-slate-800">Neutral</div>
+            </div>
+
+            <!-- MACD Card -->
+            <div class="glass-panel rounded-xl p-4 border border-slate-700/50">
+                <div class="flex justify-between items-center mb-3">
+                    <h4 class="font-semibold text-sm">MACD</h4>
+                    <i class="fas fa-chart-area text-blue-400"></i>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-center">
+                    <div class="p-2 rounded bg-slate-800">
+                        <div class="text-xs text-slate-400">MACD</div>
+                        <div id="macd-value" class="mono font-semibold text-sm">0.0000</div>
+                    </div>
+                    <div class="p-2 rounded bg-slate-800">
+                        <div class="text-xs text-slate-400">Signal</div>
+                        <div id="macd-signal" class="mono font-semibold text-sm">0.0000</div>
+                    </div>
+                </div>
+                <div id="macd-trend" class="mt-2 text-xs font-medium text-center py-1 rounded bg-slate-800">Waiting...</div>
+            </div>
+
+            <!-- Bollinger Bands -->
+            <div class="glass-panel rounded-xl p-4 border border-slate-700/50">
+                <div class="flex justify-between items-center mb-3">
+                    <h4 class="font-semibold text-sm">Bollinger Bands</h4>
+                    <i class="fas fa-compress-arrows-alt text-green-400"></i>
+                </div>
+                <div class="space-y-1 text-xs">
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">Upper:</span>
+                        <span id="bb-upper" class="mono">--</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">Middle:</span>
+                        <span id="bb-middle" class="mono text-blue-400">--</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">Lower:</span>
+                        <span id="bb-lower" class="mono">--</span>
+                    </div>
+                </div>
+                <div id="bb-position" class="mt-2 text-xs font-medium text-center py-1 rounded bg-slate-800">--</div>
+            </div>
+
+            <!-- Moving Averages -->
+            <div class="glass-panel rounded-xl p-4 border border-slate-700/50">
+                <div class="flex justify-between items-center mb-3">
+                    <h4 class="font-semibold text-sm">Moving Averages</h4>
+                    <i class="fas fa-chart-line text-yellow-400"></i>
+                </div>
+                <div class="space-y-1 text-xs">
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-400">EMA 20:</span>
+                        <span id="ema20" class="mono">--</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-400">EMA 50:</span>
+                        <span id="ema50" class="mono">--</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-400">EMA 200:</span>
+                        <span id="ema200" class="mono">--</span>
+                    </div>
+                </div>
+                <div id="ma-trend" class="mt-2 text-xs font-medium text-center py-1 rounded bg-slate-800">--</div>
+            </div>
+        </div>
+
+        <!-- Recent Signals History -->
+        <div class="glass-panel rounded-xl p-6 border border-slate-700/50">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-semibold">Signal History</h3>
+                <button onclick="clearHistory()" class="text-xs text-slate-400 hover:text-white transition-colors">Clear History</button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="text-left text-slate-400 border-b border-slate-700">
+                            <th class="pb-2">Time</th>
+                            <th class="pb-2">Pair</th>
+                            <th class="pb-2">Signal</th>
+                            <th class="pb-2">Entry</th>
+                            <th class="pb-2">Exit</th>
+                            <th class="pb-2">Result</th>
+                            <th class="pb-2">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="signal-history" class="text-slate-300">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Educational Section -->
+        <div class="glass-panel rounded-xl p-6 border border-slate-700/50 bg-gradient-to-br from-slate-900/50 to-blue-900/20">
+            <h3 class="text-lg font-semibold mb-4 flex items-center">
+                <i class="fas fa-graduation-cap mr-2 text-yellow-400"></i>
+                Risk Management Guidelines
+            </h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                <div class="p-4 rounded-lg bg-slate-800/50 border border-slate-700">
+                    <h4 class="font-semibold text-blue-400 mb-2">1. Position Sizing</h4>
+                    <p class="text-slate-400">Never risk more than 1-2% of your account balance on a single trade. Use the calculator to determine appropriate lot sizes.</p>
+                </div>
+                <div class="p-4 rounded-lg bg-slate-800/50 border border-slate-700">
+                    <h4 class="font-semibold text-blue-400 mb-2">2. Stop Loss Discipline</h4>
+                    <p class="text-slate-400">Always set stop losses before entering a trade. Mental stops often fail during volatile market conditions.</p>
+                </div>
+                <div class="p-4 rounded-lg bg-slate-800/50 border border-slate-700">
+                    <h4 class="font-semibold text-blue-400 mb-2">3. Risk:Reward Ratio</h4>
+                    <p class="text-slate-400">Maintain minimum 1:2 risk:reward ratio. This means potential profit should be at least twice your potential loss.</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Global State
+        let currentPair = 'EURUSD';
+        let currentTimeframe = '15m';
+        let chart;
+        let priceData = [];
+        let indicators = {
+            ma: true,
+            rsi: false,
+            macd: false,
+            bb: false
+        };
+        
+        const pairs = {
+            'EURUSD': { name: 'EUR/USD', price: 1.0845, pip: 0.0001 },
+            'GBPUSD': { name: 'GBP/USD', price: 1.2630, pip: 0.0001 },
+            'USDJPY': { name: 'USD/JPY', price: 149.20, pip: 0.01 },
+            'XAUUSD': { name: 'XAU/USD', price: 2035.50, pip: 0.01 },
+            'BTCUSD': { name: 'BTC/USD', price: 67500.00, pip: 0.01 }
+        };
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            initChart();
+            startDataStream();
+            updateUTCTime();
+            setInterval(updateUTCTime, 1000);
+            generateTicker();
+            calculatePosition();
+            loadSignalHistory();
+        });
+
+        function updateUTCTime() {
+            const now = new Date();
+            document.getElementById('utc-time').textContent = 'UTC: ' + now.toISOString().split('T')[1].split('.')[0];
+        }
+
+        function generateTicker() {
+            const tickerContent = document.getElementById('ticker-content');
+            const items = [
+                { pair: 'EUR/USD', price: 1.0845, change: +0.12 },
+                { pair: 'GBP/USD', price: 1.2630, change: -0.05 },
+                { pair: 'USD/JPY', price: 149.20, change: +0.23 },
+                { pair: 'AUD/USD', price: 0.6523, change: -0.18 },
+                { pair: 'USD/CAD', price: 1.3520, change: +0.08 },
+                { pair: 'XAU/USD', price: 2035.50, change: +0.45 },
+                { pair: 'BTC/USD', price: 67500.00, change: +2.30 },
+                { pair: 'ETH/USD', price: 3520.00, change: +1.80 }
+            ];
+
+            let html = '';
+            items.forEach(item => {
+                const color = item.change >= 0 ? 'text-green-400' : 'text-red-400';
+                const icon = item.change >= 0 ? '▲' : '▼';
+                html += `
+                    <span class="inline-flex items-center mx-6">
+                        <span class="font-bold text-slate-300">${item.pair}</span>
+                        <span class="mono mx-2">${item.price.toFixed(item.pair.includes('JPY') ? 2 : 4)}</span>
+                        <span class="${color} text-xs">${icon} ${Math.abs(item.change)}%</span>
+                    </span>
+                `;
+            });
+            tickerContent.innerHTML = html + html; // Duplicate for seamless loop
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('forexChart').getContext('2d');
+            
+            // Generate initial data
+            generateHistoricalData();
+
+            chart = new Chart(ctx, {
+                type: 'candlestick',
+                data: {
+                    datasets: [{
+                        label: currentPair,
+                        data: priceData,
+                        backgroundColor: {
+                            up: '#10b981',
+                            down: '#ef4444'
+                        },
+                        borderColor: {
+                            up: '#10b981',
+                            down: '#ef4444'
+                        },
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                            titleColor: '#94a3b8',
+                            bodyColor: '#e2e8f0',
+                            borderColor: 'rgba(148, 163, 184, 0.2)',
+                            borderWidth: 1
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: 'rgba(148, 163, 184, 0.1)' },
+                            ticks: { color: '#64748b', maxTicksLimit: 8 }
+                        },
+                        y: {
+                            grid: { color: 'rgba(148, 163, 184, 0.1)' },
+                            ticks: { color: '#64748b' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function generateHistoricalData() {
+            priceData = [];
+            let basePrice = pairs[currentPair].price;
+            const now = new Date();
+            
+            for (let i = 100; i >= 0; i--) {
+                const time = new Date(now - i * 15 * 60000);
+                const volatility = basePrice * 0.001;
+                const trend = Math.sin(i * 0.1) * volatility;
+                const noise = (Math.random() - 0.5) * volatility;
+                
+                const open = basePrice + trend + noise;
+                const close = open + (Math.random() - 0.5) * volatility * 0.5;
+                const high = Math.max(open, close) + Math.random() * volatility * 0.3;
+                const low = Math.min(open, close) - Math.random() * volatility * 0.3;
+                
+                priceData.push({
+                    x: time,
+                    o: open,
+                    h: high,
+                    l: low,
+                    c: close
+                });
+                
+                basePrice = close;
+            }
+            pairs[currentPair].price = basePrice;
+        }
+
+        function startDataStream() {
+            setInterval(() => {
+                updatePrice();
+                analyzeMarket();
+            }, 3000);
+            
+            // Initial analysis
+            setTimeout(analyzeMarket, 1000);
+        }
+
+        function updatePrice() {
+            const lastCandle = priceData[priceData.length - 1];
+            const volatility = pairs[currentPair].price * 0.0002;
+            const change = (Math.random() - 0.5) * volatility;
+            
+            lastCandle.c += change;
+            lastCandle.h = Math.max(lastCandle.h, lastCandle.c);
+            lastCandle.l = Math.min(lastCandle.l, lastCandle.c);
+            
+            pairs[currentPair].price = lastCandle.c;
+            
+            // Update stats
+            document.getElementById('price-open').textContent = lastCandle.o.toFixed(pairs[currentPair].pip === 0.01 ? 2 : 4);
+            document.getElementById('price-high').textContent = lastCandle.h.toFixed(pairs[currentPair].pip === 0.01 ? 2 : 4);
+            document.getElementById('price-low').textContent = lastCandle.l.toFixed(pairs[currentPair].pip === 0.01 ? 2 : 4);
+            
+            const changePct = ((lastCandle.c - lastCandle.o) / lastCandle.o * 100).toFixed(2);
+            const changeEl = document.getElementById('price-change');
+            changeEl.textContent = (changePct >= 0 ? '+' : '') + changePct + '%';
+            changeEl.className = 'mono font-semibold ' + (changePct >= 0 ? 'text-green-400' : 'text-red-400');
+            
+            chart.update('none');
+        }
+
+        function analyzeMarket() {
+            const prices = priceData.map(d => d.c);
+            const currentPrice = prices[prices.length - 1];
+            
+            // Calculate indicators
+            const rsi = calculateRSI(prices);
+            const macd = calculateMACD(prices);
+            const ema20 = calculateEMA(prices, 20);
+            const ema50 = calculateEMA(prices, 50);
+            const ema200 = calculateEMA(prices, 200);
+            const bb = calculateBollingerBands(prices);
+            
+            // Update indicator displays
+            updateIndicatorDisplays(rsi, macd, ema20, ema50, ema200, bb, currentPrice);
+            
+            // Generate signal
+            generateSignal(rsi, macd, ema20, ema50, ema200, bb, currentPrice);
+        }
+
+        function calculateRSI(prices, period = 14) {
+            if (prices.length < period + 1) return 50;
+            
+            let gains = 0, losses = 0;
+            for (let i = prices.length - period; i < prices.length; i++) {
+                const change = prices[i] - prices[i - 1];
+                if (change > 0) gains += change;
+                else losses -= change;
+            }
+            
+            const avgGain = gains / period;
+            const avgLoss = losses / period;
+            const rs = avgGain / avgLoss;
+            return 100 - (100 / (1 + rs));
+        }
+
+        function calculateMACD(prices) {
+            const ema12 = calculateEMA(prices, 12);
+            const ema26 = calculateEMA(prices, 26);
+            const macdLine = ema12 - ema26;
+            // Simplified signal line (9 EMA of MACD)
+            return { macd: macdLine, signal: macdLine * 0.9 }; // Simplified
+        }
+
+        function calculateEMA(prices, period) {
+            if (prices.length < period) return prices[prices.length - 1];
+            const multiplier = 2 / (period + 1);
+            let ema = prices.slice(0, period).reduce((a, b) => a + b) / period;
+            for (let i = period; i < prices.length; i++) {
+                ema = (prices[i] - ema) * multiplier + ema;
+            }
+            return ema;
+        }
+
+        function calculateBollingerBands(prices, period = 20, stdDev = 2) {
+            if (prices.length < period) return { upper: prices[prices.length - 1], middle: prices[prices.length - 1], lower: prices[prices.length - 1] };
+            
+            const slice = prices.slice(-period);
+            const sum = slice.reduce((a, b) => a + b, 0);
+            const middle = sum / period;
+            
+            const squaredDiffs = slice.map(price => Math.pow(price - middle, 2));
+            const variance = squaredDiffs.reduce((a, b) => a + b, 0) / period;
+            const std = Math.sqrt(variance);
+            
+            return {
+                upper: middle + (stdDev * std),
+                middle: middle,
+                lower: middle - (stdDev * std)
+            };
+        }
+
+        function updateIndicatorDisplays(rsi, macd, ema20, ema50, ema200, bb, currentPrice) {
+            // RSI
+            document.getElementById('rsi-value').textContent = rsi.toFixed(2);
+            document.getElementById('rsi-bar').style.width = rsi + '%';
+            const rsiSignal = document.getElementById('rsi-signal');
+            if (rsi > 70) {
+                rsiSignal.textContent = 'Overbought';
+                rsiSignal.className = 'mt-2 text-xs font-medium text-center py-1 rounded bg-red-900/30 text-red-400';
+            } else if (rsi < 30) {
+                rsiSignal.textContent = 'Oversold';
+                rsiSignal.className = 'mt-2 text-xs font-medium text-center py-1 rounded bg-green-900/30 text-green-400';
+            } else {
+                rsiSignal.textContent = 'Neutral';
+                rsiSignal.className = 'mt-2 text-xs font-medium text-center py-1 rounded bg-slate-800 text-slate-400';
+            }
+
+            // MACD
+            document.getElementById('macd-value').textContent = macd.macd.toFixed(4);
+            document.getElementById('macd-signal').textContent = macd.signal.toFixed(4);
+            const macdTrend = document.getElementById('macd-trend');
+            if (macd.macd > macd.signal) {
+                macdTrend.textContent = 'Bullish Crossover';
+                macdTrend.className = 'mt-2 text-xs font-medium text-center py-1 rounded bg-green-900/30 text-green-400';
+            } else {
+                macdTrend.textContent = 'Bearish Crossover';
+                macdTrend.className = 'mt-2 text-xs font-medium text-center py-1 rounded bg-red-900/30 text-red-400';
+            }
+
+            // Bollinger Bands
+            const pip = pairs[currentPair].pip;
+            document.getElementById('bb-upper').textContent = bb.upper.toFixed(pip === 0.01 ? 2 : 4);
+            document.getElementById('bb-middle').textContent = bb.middle.toFixed(pip === 0.01 ? 2 : 4);
+            document.getElementById('bb-lower').textContent = bb.lower.toFixed(pip === 0.01 ? 2 : 4);
+            
+            const bbPos = document.getElementById('bb-position');
+            if (currentPrice > bb.upper) {
+                bbPos.textContent = 'Above Upper (Overbought)';
+                bbPos.className = 'mt-2 text-xs font-medium text-center py-1 rounded bg-red-900/30 text-red-400';
+            } else if (currentPrice < bb.lower) {
+                bbPos.textContent = 'Below Lower (Oversold)';
+                bbPos.className = 'mt-2 text-xs font-medium text-center py-1 rounded bg-green-900/30 text-green-400';
+            } else {
+                bbPos.textContent = 'Within Bands';
+                bbPos.className = 'mt-2 text-xs font-medium text-center py-1 rounded bg-slate-800 text-slate-400';
+            }
+
+            // Moving Averages
+            document.getElementById('ema20').textContent = ema20.toFixed(pip === 0.01 ? 2 : 4);
+            document.getElementById('ema50').textContent = ema50.toFixed(pip === 0.01 ? 2 : 4);
+            document.getElementById('ema200').textContent = ema200.toFixed(pip === 0.01 ? 2 : 4);
+            
+            const maTrend = document.getElementById('ma-trend');
+            if (currentPrice > ema20 && ema20 > ema50 && ema50 > ema200) {
+                maTrend.textContent = 'Strong Uptrend';
+                maTrend.className = 'mt-2 text-xs font-medium text-center py-1 rounded bg-green-900/30 text-green-400';
+            } else if (currentPrice < ema20 && ema20 < ema50 && ema50 < ema200) {
+                maTrend.textContent = 'Strong Downtrend';
+                maTrend.className = 'mt-2 text-xs font-medium text-center py-1 rounded bg-red-900/30 text-red-400';
+            } else {
+                maTrend.textContent = 'Mixed/Consolidation';
+                maTrend.className = 'mt-2 text-xs font-medium text-center py-1 rounded bg-yellow-900/30 text-yellow-400';
+            }
+        }
+
+        function generateSignal(rsi, macd, ema20, ema50, ema200, bb, currentPrice) {
+            let buyScore = 0;
+            let sellScore = 0;
+            let reasons = [];
+
+            // RSI logic
+            if (rsi < 30) {
+                buyScore += 2;
+                reasons.push({ name: 'RSI', signal: 'buy', strength: 2 });
+            } else if (rsi > 70) {
+                sellScore += 2;
+                reasons.push({ name: 'RSI', signal: 'sell', strength: 2 });
+            } else {
+                reasons.push({ name: 'RSI', signal: 'neutral', strength: 0 });
+            }
+
+            // MACD logic
+            if (macd.macd > macd.signal) {
+                buyScore += 2;
+                reasons.push({ name: 'MACD', signal: 'buy', strength: 2 });
+            } else {
+                sellScore += 2;
+                reasons.push({ name: 'MACD', signal: 'sell', strength: 2 });
+            }
+
+            // MA logic
+            if (currentPrice > ema20 && ema20 > ema50) {
+                buyScore += 1;
+                reasons.push({ name: 'Trend', signal: 'buy', strength: 1 });
+            } else if (currentPrice < ema20 && ema20 < ema50) {
+                sellScore += 1;
+                reasons.push({ name: 'Trend', signal: 'sell', strength: 1 });
+            } else {
+                reasons.push({ name: 'Trend', signal: 'neutral', strength: 0 });
+            }
+
+            // Bollinger logic
+            if (currentPrice < bb.lower) {
+                buyScore += 2;
+                reasons.push({ name: 'Bollinger', signal: 'buy', strength: 2 });
+            } else if (currentPrice > bb.upper) {
+                sellScore += 2;
+                reasons.push({ name: 'Bollinger', signal: 'sell', strength: 2 });
+            } else {
+                reasons.push({ name: 'Bollinger', signal: 'neutral', strength: 0 });
+            }
+
+            // Determine signal
+            let signal, strength, confidence;
+            const total = buyScore + sellScore;
+            
+            if (buyScore > sellScore + 1) {
+                signal = 'BUY';
+                strength = buyScore;
+                confidence = Math.round((buyScore / total) * 100);
+            } else if (sellScore > buyScore + 1) {
+                signal = 'SELL';
+                strength = sellScore;
+                confidence = Math.round((sellScore / total) * 100);
+            } else {
+                signal = 'NEUTRAL';
+                strength = 0;
+                confidence = 50;
+            }
+
+            displaySignal(signal, strength, confidence, reasons, currentPrice, bb);
+            updateIndicatorStatus(reasons);
+        }
+
+        function displaySignal(signal, strength, confidence, reasons, currentPrice, bb) {
+            const container = document.getElementById('signal-container');
+            const details = document.getElementById('signal-details');
+            
+            container.innerHTML = '';
+            details.classList.remove('hidden');
+
+            // Signal badge
+            const signalColors = {
+                'BUY': 'signal-buy',
+                'SELL': 'signal-sell',
+                'NEUTRAL': 'signal-neutral'
+            };
+            
+            const signalIcon = {
+                'BUY': 'fa-arrow-up',
+                'SELL': 'fa-arrow-down',
+                'NEUTRAL': 'fa-minus'
+            };
+
+            container.innerHTML = `
+                <div class="inline-flex items-center justify-center w-24 h-24 rounded-full ${signalColors[signal]} mb-4 shadow-lg shadow-${signal === 'BUY' ? 'green' : signal === 'SELL' ? 'red' : 'gray'}-500/50">
+                    <i class="fas ${signalIcon[signal]} text-4xl text-white"></i>
+                </div>
+                <h2 class="text-3xl font-bold ${signal === 'BUY' ? 'text-green-400' : signal === 'SELL' ? 'text-red-400' : 'text-gray-400'} mb-1">${signal}</h2>
+                <p class="text-sm text-slate-400">${pairs[currentPair].name}</p>
+            `;
+
+            // Strength bars
+            const barsContainer = document.getElementById('strength-bars');
+            barsContainer.innerHTML = '';
+            for (let i = 0; i < 5; i++) {
+                const color = i < strength ? (signal === 'BUY' ? 'bg-green-500' : signal === 'SELL' ? 'bg-red-500' : 'bg-gray-500') : 'bg-slate-700';
+                barsContainer.innerHTML += `<div class="w-2 h-4 rounded-sm ${color}"></div>`;
+            }
+            document.getElementById('strength-text').textContent = strength + '/5';
+            document.getElementById('confidence-text').textContent = confidence + '%';
+            document.getElementById('trend-text').textContent = signal === 'BUY' ? 'Bullish' : signal === 'SELL' ? 'Bearish' : 'Sideways';
+            document.getElementById('trend-text').className = 'text-sm font-bold ' + (signal === 'BUY' ? 'text-green-400' : signal === 'SELL' ? 'text-red-400' : 'text-gray-400');
+
+            // Calculate levels
+            const pip = pairs[currentPair].pip;
+            const atr = Math.abs(bb.upper - bb.lower) / 4; // Simplified ATR
+            
+            let entry, sl, tp1, tp2;
+            
+            if (signal === 'BUY') {
+                entry = currentPrice;
+                sl = currentPrice - (atr * 1.5);
+                tp1 = currentPrice + (atr * 1.5);
+                tp2 = currentPrice + (atr * 3);
+            } else if (signal === 'SELL') {
+                entry = currentPrice;
+                sl = currentPrice + (atr * 1.5);
+                tp1 = currentPrice - (atr * 1.5);
+                tp2 = currentPrice - (atr * 3);
+            } else {
+                entry = currentPrice;
+                sl = currentPrice * 0.99;
+                tp1 = currentPrice * 1.01;
+                tp2 = currentPrice * 1.02;
+            }
+
+            document.getElementById('entry-price').textContent = entry.toFixed(pip === 0.01 ? 2 : 4);
+            document.getElementById('stop-loss').textContent = sl.toFixed(pip === 0.01 ? 2 : 4);
+            document.getElementById('tp1').textContent = tp1.toFixed(pip === 0.01 ? 2 : 4);
+            document.getElementById('tp2').textContent = tp2.toFixed(pip === 0.01 ? 2 : 4);
+
+            const risk = Math.abs(entry - sl);
+            const reward = Math.abs(tp1 - entry);
+            const rr = risk > 0 ? (reward / risk).toFixed(1) : '1.0';
+            document.getElementById('risk-reward').textContent = '1:' + rr;
+
+            // Add to history if signal changed significantly
+            addToHistory(signal, entry, confidence);
+        }
+
+        function updateIndicatorStatus(reasons) {
+            const container = document.getElementById('indicator-status');
+            container.innerHTML = '';
+            
+            reasons.forEach(reason => {
+                let icon, color;
+                if (reason.signal === 'buy') {
+                    icon = 'fa-check-circle';
+                    color = 'text-green-400';
+                } else if (reason.signal === 'sell') {
+                    icon = 'fa-times-circle';
+                    color = 'text-red-400';
+                } else {
+                    icon = 'fa-minus-circle';
+                    color = 'text-gray-400';
+                }
+                
+                container.innerHTML += `
+                    <div class="flex justify-between items-center p-2 rounded bg-slate-800/30 text-xs">
+                        <span class="text-slate-300">${reason.name}</span>
+                        <i class="fas ${icon} ${color}"></i>
+                    </div>
+                `;
+            });
+        }
+
+        let lastSignal = null;
+        function addToHistory(signal, price, confidence) {
+            if (signal === lastSignal || signal === 'NEUTRAL') return;
+            lastSignal = signal;
+            
+            const history = JSON.parse(localStorage.getItem('signalHistory') || '[]');
+            const newEntry = {
+                time: new Date().toISOString(),
+                pair: pairs[currentPair].name,
+                signal: signal,
+                entry: price.toFixed(pairs[currentPair].pip === 0.01 ? 2 : 4),
+                exit: '--',
+                result: '--',
+                status: 'Open',
+                confidence: confidence
+            };
+            
+            history.unshift(newEntry);
+            if (history.length > 20) history.pop();
+            
+            localStorage.setItem('signalHistory', JSON.stringify(history));
+            renderHistory();
+        }
+
+        function loadSignalHistory() {
+            renderHistory();
+            // Simulate win rate calculation
+            const history = JSON.parse(localStorage.getItem('signalHistory') || '[]');
+            const closed = history.filter(h => h.status === 'Closed');
+            const wins = closed.filter(h => h.result === 'Win').length;
+            const rate = closed.length > 0 ? Math.round((wins / closed.length) * 100) : 0;
+            document.getElementById('win-rate').textContent = rate + '%';
+        }
+
+        function renderHistory() {
+            const tbody = document.getElementById('signal-history');
+            const history = JSON.parse(localStorage.getItem('signalHistory') || '[]');
+            
+            tbody.innerHTML = '';
+            history.forEach(item => {
+                const signalColor = item.signal === 'BUY' ? 'text-green-400' : 'text-red-400';
+                const statusColor = item.status === 'Closed' ? (item.result === 'Win' ? 'text-green-400' : 'text-red-400') : 'text-yellow-400';
+                
+                tbody.innerHTML += `
+                    <tr class="border-b border-slate-800 hover:bg-slate-800/30">
+                        <td class="py-2 text-xs text-slate-400">${new Date(item.time).toLocaleTimeString()}</td>
+                        <td class="py-2 font-medium">${item.pair}</td>
+                        <td class="py-2 ${signalColor} font-bold">${item.signal}</td>
+                        <td class="py-2 mono">${item.entry}</td>
+                        <td class="py-2 mono text-slate-400">${item.exit}</td>
+                        <td class="py-2 ${item.result === 'Win' ? 'text-green-400' : item.result === 'Loss' ? 'text-red-400' : 'text-slate-400'}">${item.result}</td>
+                        <td class="py-2 ${statusColor} text-xs">${item.status}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        function clearHistory() {
+            localStorage.removeItem('signalHistory');
+            renderHistory();
+        }
+
+        function changePair() {
+            currentPair = document.getElementById('pair-select').value;
+            generateHistoricalData();
+            chart.data.datasets[0].data = priceData;
+            chart.data.datasets[0].label = currentPair;
+            chart.update();
+            analyzeMarket();
+        }
+
+        function setTimeframe(tf) {
+            currentTimeframe = tf;
+            document.querySelectorAll('.timeframe-btn').forEach(btn => {
+                if (btn.dataset.tf === tf) {
+                    btn.classList.add('bg-blue-600', 'text-white');
+                    btn.classList.remove('text-slate-400');
+                } else {
+                    btn.classList.remove('bg-blue-600', 'text-white');
+                    btn.classList.add('text-slate-400');
+                }
+            });
+            generateHistoricalData();
+            chart.data.datasets[0].data = priceData;
+            chart.update();
+        }
+
+        function toggleIndicator(ind) {
+            indicators[ind] = !indicators[ind];
+            const btn = document.getElementById('btn-' + ind);
+            if (indicators[ind]) {
+                btn.classList.add('bg-blue-600', 'text-white', 'border-blue-500');
+                btn.classList.remove('bg-slate-800', 'border-slate-600');
+            } else {
+                btn.classList.remove('bg-blue-600', 'text-white', 'border-blue-500');
+                btn.classList.add('bg-slate-800', 'border-slate-600');
+            }
+        }
+
+        function calculatePosition() {
+            const balance = parseFloat(document.getElementById('calc-balance').value) || 0;
+            const riskPercent = parseFloat(document.getElementById('calc-risk').value) || 0;
+            const slPips = parseFloat(document.getElementById('calc-sl').value) || 0;
+            
+            const riskAmount = balance * (riskPercent / 100);
+            const pipValue = 10; // Standard lot
+            const lots = slPips > 0 ? (riskAmount / (slPips * pipValue)).toFixed(2) : 0;
+            
+            document.getElementById('position-size').textContent = lots + ' lots';
+            document.getElementById('risk-amount').textContent = '$' + riskAmount.toFixed(2);
+        }
+
+        function toggleSettings() {
+            alert('Settings panel would open here. Configure alerts, risk parameters, and notifications.');
+        }
+
+        // Simulate random market closes for demo
+        setInterval(() => {
+            const history = JSON.parse(localStorage.getItem('signalHistory') || '[]');
+            if (history.length > 0 && history[0].status === 'Open' && Math.random() > 0.7) {
+                const outcomes = ['Win', 'Loss'];
+                const result = outcomes[Math.floor(Math.random() * outcomes.length)];
+                history[0].status = 'Closed';
+                history[0].result = result;
+                history[0].exit = (parseFloat(history[0].entry) * (1 + (result === 'Win' ? 0.002 : -0.001))).toFixed(4);
+                localStorage.setItem('signalHistory', JSON.stringify(history));
+                renderHistory();
+                
+                // Update win rate
+                const closed = history.filter(h => h.status === 'Closed');
+                const wins = closed.filter(h => h.result === 'Win').length;
+                const rate = closed.length > 0 ? Math.round((wins / closed.length) * 100) : 0;
+                document.getElementById('win-rate').textContent = rate + '%';
+            }
+        }, 10000);
+    </script>
+</body>
+</html>
